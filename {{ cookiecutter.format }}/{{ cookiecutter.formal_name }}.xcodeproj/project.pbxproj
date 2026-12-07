@@ -159,7 +159,6 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1640;
-				ORGANIZATIONNAME = "Russell Keith-Magee";
 			};
 			buildConfigurationList = 60796EDD19190F4100A9926B /* Build configuration list for PBXProject "{{ cookiecutter.formal_name }}" */;
 			compatibilityVersion = "Xcode 13.0";
