@@ -46,6 +46,7 @@
 		610000000000000000100300 /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
 		610000000000000000100400 /* {{ cookiecutter.formal_name }}.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "{{ cookiecutter.formal_name }}.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		610000000000000000100500 /* {{ cookiecutter.class_name }}-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "{{ cookiecutter.class_name }}-Info.plist"; sourceTree = "<group>"; };
+		60468A7C30CBAD1A00E5D805 /* {{ cookiecutter.class_name }}.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = {{ cookiecutter.class_name }}.entitlements; sourceTree = "<group>"; };
 		610000000000000000100600 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		610000000000000000100700 /* {{ cookiecutter.class_name }}-Prefix.pch */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "{{ cookiecutter.class_name }}-Prefix.pch"; sourceTree = "<group>"; };
 		610000000000000000100800 /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Images.xcassets; sourceTree = "<group>"; };
@@ -115,6 +116,7 @@
 				610000000000000000100300 /* main.m */,
 				610000000000000000100500 /* {{ cookiecutter.class_name }}-Info.plist */,
 				610000000000000000100700 /* {{ cookiecutter.class_name }}-Prefix.pch */,
+				60468A7C30CBAD1A00E5D805 /* {{ cookiecutter.class_name }}.entitlements */,
 				60796EEE19190F4100A9926B /* InfoPlist.strings */,
 				610000000000000000100900 /* Launch Screen.storyboard */,
 			);
