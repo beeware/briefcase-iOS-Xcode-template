@@ -11,6 +11,15 @@
 
 void crash_dialog(NSString *);
 NSString * format_traceback(PyObject *type, PyObject *value, PyObject *traceback);
+int run_app_module(int argc, char *argv[]);
+
+// SDL owns the UIApplication of an SDL app. SDL is statically linked into
+// pygame's extension module (pygame.base), so its entry point is looked up
+// at runtime, once that module has been imported.
+typedef int (*SDL_main_func)(int argc, char *argv[]);
+typedef int (*SDL_UIKitRunApp_func)(int argc, char *argv[], SDL_main_func main);
+
+static const char *app_module_str;
 
 int main(int argc, char *argv[]) {
     int ret = 0;
@@ -21,12 +30,9 @@ int main(int argc, char *argv[]) {
     NSString *python_home;
     NSString *app_module_name;
     NSString *path;
-    NSString *traceback_str;
     wchar_t *wtmp_str;
     wchar_t *app_packages_path_str;
-    const char* app_module_str;
     PyObject *app_packages_path;
-    PyObject *app_module;
     PyObject *module;
     PyObject *module_attr;
     PyObject *method_args;
@@ -34,7 +40,6 @@ int main(int argc, char *argv[]) {
     PyObject *exc_type;
     PyObject *exc_value;
     PyObject *exc_traceback;
-    PyObject *systemExit_code;
     const char *console_output_env;
     BOOL console_output;
 
@@ -180,24 +185,6 @@ int main(int argc, char *argv[]) {
             Py_ExitStatusException(status);
         }
 
-        {% if cookiecutter.python_version|minor_version < 14 -%}
-        // Python 3.13 and earlier always redirect stdout and stderr to the
-        // system log on iOS. If console output has been requested, restore
-        // the original streams, which write to file descriptors 1 and 2.
-        if (console_output) {
-            if (PyRun_SimpleString(
-                "import sys\n"
-                "if sys.__stdout__ is not None:\n"
-                "    sys.stdout = sys.__stdout__\n"
-                "if sys.__stderr__ is not None:\n"
-                "    sys.stderr = sys.__stderr__\n"
-            ) != 0) {
-                crash_dialog(@"Could not redirect stdout and stderr to the console");
-                exit(-16);
-            }
-        }
-
-        {% endif -%}
         @try {
             // Adding the app_packages as site directory.
             //
@@ -239,111 +226,48 @@ int main(int argc, char *argv[]) {
                 exit(-15);
             }
 
-            // Start the app module.
-            //
-            // From here to Py_ObjectCall(runmodule...) is effectively
-            // a copy of Py_RunMain() (and, more specifically, the
-            // pymain_run_module() method); we need to re-implement it
-            // because we need to be able to inspect the error state of
-            // the interpreter, not just the return code of the module.
-            NSLog(@"Running app module: %@", app_module_name);
-            module = PyImport_ImportModule("runpy");
+            // Import pygame, and hand control of the app to SDL. SDL creates the
+            // UIApplication (with its own app delegate), and once the app has
+            // finished launching, calls run_app_module() to run the Python app
+            // on the main thread, the same way SDL would call SDL_main().
+            NSLog(@"Importing pygame...");
+            module = PyImport_ImportModule("pygame.base");
             if (module == NULL) {
-                crash_dialog(@"Could not import runpy module");
-                exit(-2);
-            }
-
-            module_attr = PyObject_GetAttrString(module, "_run_module_as_main");
-            if (module_attr == NULL) {
-                crash_dialog(@"Could not access runpy._run_module_as_main");
-                exit(-3);
-            }
-
-            app_module = PyUnicode_FromString(app_module_str);
-            if (app_module == NULL) {
-                crash_dialog(@"Could not convert module name to unicode");
-                exit(-3);
-            }
-
-            method_args = Py_BuildValue("(Oi)", app_module, 0);
-            if (method_args == NULL) {
-                crash_dialog(@"Could not create arguments for runpy._run_module_as_main");
-                exit(-4);
-            }
-
-            // Print a separator to differentiate Python startup logs from app logs
-            NSLog(@"---------------------------------------------------------------------------");
-
-            // Invoke the app module
-            result = PyObject_Call(module_attr, method_args, NULL);
-
-            if (result == NULL) {
-                // Retrieve the current error state of the interpreter.
                 PyErr_Fetch(&exc_type, &exc_value, &exc_traceback);
                 PyErr_NormalizeException(&exc_type, &exc_value, &exc_traceback);
-
-                if (exc_traceback == NULL) {
-                    crash_dialog(@"Could not retrieve traceback");
-                    exit(-5);
-                }
-
-                traceback_str = NULL;
-                if (PyErr_GivenExceptionMatches(exc_value, PyExc_SystemExit)) {
-                    systemExit_code = PyObject_GetAttrString(exc_value, "code");
-                    if (systemExit_code == NULL) {
-                        traceback_str = @"Could not determine exit code";
-                        ret = -10;
-                    } else if (systemExit_code == Py_None) {
-                        // SystemExit with a code of None; documented as a
-                        // return code of 0.
-                        ret = 0;
-                    } else if (PyLong_Check(systemExit_code)) {
-                        // SystemExit with error code
-                        ret = (int) PyLong_AsLong(systemExit_code);
-                    } else {
-                        // Any other SystemExit value - convert to a string, and
-                        // use the string as the traceback, and use the
-                        // documented SystemExit return value of 1.
-                        ret = 1;
-                        traceback_str = [NSString stringWithUTF8String:PyUnicode_AsUTF8(PyObject_Str(systemExit_code))];
-                    }
-                } else {
-                    // Non-SystemExit; likely an uncaught exception
-                    NSLog(@"---------------------------------------------------------------------------\n");
-                    NSLog(@"Application quit abnormally (Exit code %d)!", ret);
-                    ret = -6;
-                    traceback_str = format_traceback(exc_type, exc_value, exc_traceback);
-                }
-
-                if (traceback_str != NULL) {
-                    // Display stack trace in the crash dialog.
-                    crash_dialog(traceback_str);
-                }
-            } else {
-                // In a normal iOS application, the following line is what
-                // actually runs the application. It requires that the
-                // Objective-C runtime environment has a class named
-                // "PythonAppDelegate". This project doesn't define
-                // one, because Objective-C bridging isn't something
-                // Python does out of the box. You'll need to use
-                // a library like Rubicon-ObjC [1], Pyobjus [2] or
-                // PyObjC [3] if you want to run an *actual* iOS app.
-                // [1] http://rubicon-objc.beeware.org/
-                // [2] http://pyobjus.readthedocs.org/
-                // [3] https://pythonhosted.org/pyobjc/
-                //
-                // UIKit owns the native event loop. Detach Python's thread
-                // state so background threads and native callbacks can acquire
-                // the GIL while the application is idle. Restore it before
-                // exception handling, garbage collection, or finalization.
-                PyThreadState *thread_state = PyEval_SaveThread();
-                @try {
-                    UIApplicationMain(argc, argv, nil, @"PythonAppDelegate");
-                }
-                @finally {
-                    PyEval_RestoreThread(thread_state);
-                }
+                crash_dialog(format_traceback(exc_type, exc_value, exc_traceback));
+                exit(-16);
             }
+
+            // pygame.base is loaded with RTLD_LOCAL, so its symbols aren't
+            // globally visible; look the symbol up in that image. The app
+            // build moves extension modules into frameworks; once loaded, the
+            // module's __spec__.origin is the framework binary (a .fwork
+            // origin is handled in case it isn't). dlopen() of an
+            // already-loaded image returns a handle to it.
+            void *pygame_base = NULL;
+            module_attr = PyObject_GetAttrString(module, "__spec__");
+            module_attr = module_attr ? PyObject_GetAttrString(module_attr, "origin") : NULL;
+            NSString *origin = module_attr ? [NSString stringWithUTF8String:PyUnicode_AsUTF8(module_attr)] : nil;
+            if ([origin hasSuffix:@".fwork"]) {
+                // A .fwork file contains the path of the framework binary,
+                // relative to the app bundle.
+                NSString *framework_path = [NSString stringWithContentsOfFile:origin encoding:NSUTF8StringEncoding error:nil];
+                origin = [[[NSBundle mainBundle] bundlePath] stringByAppendingPathComponent:
+                    [framework_path stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]];
+            }
+            if (origin) {
+                pygame_base = dlopen([origin UTF8String], RTLD_NOW | RTLD_NOLOAD);
+            }
+            SDL_UIKitRunApp_func SDL_UIKitRunApp = pygame_base ? (SDL_UIKitRunApp_func)dlsym(pygame_base, "SDL_UIKitRunApp") : NULL;
+            if (SDL_UIKitRunApp == NULL) {
+                crash_dialog([NSString stringWithFormat:@"Could not find SDL_UIKitRunApp in %@: %s", origin, dlerror(), nil]);
+                exit(-17);
+            }
+
+            // SDL calls run_app_module() with the GIL held by this thread;
+            // the interpreter was initialized on this (main) thread.
+            ret = SDL_UIKitRunApp(argc, argv, run_app_module);
         }
         @catch (NSException *exception) {
             crash_dialog([NSString stringWithFormat:@"Python runtime error: %@", [exception reason]]);
@@ -359,6 +283,117 @@ int main(int argc, char *argv[]) {
     // Autorelease pool is drained; any Python -dealloc has run against a live interpreter.
     Py_Finalize();
 
+    exit(ret);
+    return ret;
+}
+
+/**
+ * Run the app's main module. This is called by SDL on the main thread, once
+ * the UIApplication has finished launching (SDL's equivalent of SDL_main).
+ * It returns when the app module returns; SDL then lets the app continue to
+ * run its event loop.
+ */
+int run_app_module(int argc, char *argv[]) {
+    int ret = 0;
+    NSString *app_module_name = [NSString stringWithUTF8String:app_module_str];
+    NSString *traceback_str;
+    PyObject *app_module;
+    PyObject *module;
+    PyObject *module_attr;
+    PyObject *method_args;
+    PyObject *result;
+    PyObject *exc_type;
+    PyObject *exc_value;
+    PyObject *exc_traceback;
+    PyObject *systemExit_code;
+
+    // Start the app module.
+    //
+    // From here to Py_ObjectCall(runmodule...) is effectively
+    // a copy of Py_RunMain() (and, more specifically, the
+    // pymain_run_module() method); we need to re-implement it
+    // because we need to be able to inspect the error state of
+    // the interpreter, not just the return code of the module.
+    NSLog(@"Running app module: %@", app_module_name);
+    module = PyImport_ImportModule("runpy");
+    if (module == NULL) {
+        crash_dialog(@"Could not import runpy module");
+        exit(-2);
+    }
+
+    module_attr = PyObject_GetAttrString(module, "_run_module_as_main");
+    if (module_attr == NULL) {
+        crash_dialog(@"Could not access runpy._run_module_as_main");
+        exit(-3);
+    }
+
+    app_module = PyUnicode_FromString(app_module_str);
+    if (app_module == NULL) {
+        crash_dialog(@"Could not convert module name to unicode");
+        exit(-3);
+    }
+
+    method_args = Py_BuildValue("(Oi)", app_module, 0);
+    if (method_args == NULL) {
+        crash_dialog(@"Could not create arguments for runpy._run_module_as_main");
+        exit(-4);
+    }
+
+    // Print a separator to differentiate Python startup logs from app logs
+    NSLog(@"---------------------------------------------------------------------------");
+
+    // Invoke the app module
+    result = PyObject_Call(module_attr, method_args, NULL);
+
+    if (result == NULL) {
+        // Retrieve the current error state of the interpreter.
+        PyErr_Fetch(&exc_type, &exc_value, &exc_traceback);
+        PyErr_NormalizeException(&exc_type, &exc_value, &exc_traceback);
+
+        if (exc_traceback == NULL) {
+            crash_dialog(@"Could not retrieve traceback");
+            exit(-5);
+        }
+
+        traceback_str = NULL;
+        if (PyErr_GivenExceptionMatches(exc_value, PyExc_SystemExit)) {
+            systemExit_code = PyObject_GetAttrString(exc_value, "code");
+            if (systemExit_code == NULL) {
+                traceback_str = @"Could not determine exit code";
+                ret = -10;
+            } else if (systemExit_code == Py_None) {
+                // SystemExit with a code of None; documented as a
+                // return code of 0.
+                ret = 0;
+            } else if (PyLong_Check(systemExit_code)) {
+                // SystemExit with error code
+                ret = (int) PyLong_AsLong(systemExit_code);
+            } else {
+                // Any other SystemExit value - convert to a string, and
+                // use the string as the traceback, and use the
+                // documented SystemExit return value of 1.
+                ret = 1;
+                traceback_str = [NSString stringWithUTF8String:PyUnicode_AsUTF8(PyObject_Str(systemExit_code))];
+            }
+        } else {
+            // Non-SystemExit; likely an uncaught exception
+            NSLog(@"---------------------------------------------------------------------------\n");
+            NSLog(@"Application quit abnormally (Exit code %d)!", ret);
+            ret = -6;
+            traceback_str = format_traceback(exc_type, exc_value, exc_traceback);
+        }
+
+        if (traceback_str != NULL) {
+            // Display stack trace in the crash dialog.
+            crash_dialog(traceback_str);
+        }
+    }
+
+    // A pygame app returns from its main module when it quits; exit the
+    // process (as a desktop pygame app would), rather than leaving an empty
+    // app running.
+    PyGC_Collect();
+    Py_Finalize();
     exit(ret);
     return ret;
 }

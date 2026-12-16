@@ -12,6 +12,7 @@
 		600000000000000000000A00 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 610000000000000000000A00 /* UIKit.framework */; };
 		600000000000000000100000 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 60796EEE19190F4100A9926B /* InfoPlist.strings */; };
 		600000000000000000100100 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 610000000000000000100300 /* main.m */; };
+		600000000000000000100400 /* SDLSceneSupport.m in Sources */ = {isa = PBXBuildFile; fileRef = 610000000000000000100A00 /* SDLSceneSupport.m */; };
 		600000000000000000100200 /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 610000000000000000100800 /* Images.xcassets */; };
 		600000000000000000100300 /* Launch Screen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 610000000000000000100900 /* Launch Screen.storyboard */; };
 		60813D372B02EED200EFB492 /* Python.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 60813D352B02EBFC00EFB492 /* Python.xcframework */; };
@@ -44,6 +45,7 @@
 		610000000000000000000A00 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		610000000000000000100100 /* app */ = {isa = PBXFileReference; lastKnownFileType = folder; path = app; sourceTree = "<group>"; };
 		610000000000000000100300 /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
+		610000000000000000100A00 /* SDLSceneSupport.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SDLSceneSupport.m; sourceTree = "<group>"; };
 		610000000000000000100400 /* {{ cookiecutter.formal_name }}.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "{{ cookiecutter.formal_name }}.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		610000000000000000100500 /* {{ cookiecutter.class_name }}-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "{{ cookiecutter.class_name }}-Info.plist"; sourceTree = "<group>"; };
 		60468A7C30CBAD1A00E5D805 /* {{ cookiecutter.class_name }}.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = {{ cookiecutter.class_name }}.entitlements; sourceTree = "<group>"; };
@@ -114,6 +116,7 @@
 			isa = PBXGroup;
 			children = (
 				610000000000000000100300 /* main.m */,
+				610000000000000000100A00 /* SDLSceneSupport.m */,
 				610000000000000000100500 /* {{ cookiecutter.class_name }}-Info.plist */,
 				610000000000000000100700 /* {{ cookiecutter.class_name }}-Prefix.pch */,
 				60468A7C30CBAD1A00E5D805 /* {{ cookiecutter.class_name }}.entitlements */,
@@ -223,6 +226,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				600000000000000000100100 /* main.m in Sources */,
+				600000000000000000100400 /* SDLSceneSupport.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
