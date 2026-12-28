@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 55;
+	objectVersion = 77;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -53,6 +53,10 @@
 		610000000000000000100900 /* Launch Screen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = "Launch Screen.storyboard"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		610000000000000000102000 /* Native */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Native; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
 /* Begin PBXFrameworksBuildPhase section */
 		60796EDF19190F4100A9926B /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
@@ -72,6 +76,7 @@
 		60796ED919190F4100A9926B = {
 			isa = PBXGroup;
 			children = (
+				610000000000000000102000 /* Native */,
 				60A04BC228B35E9F00DAA9E5 /* Support */,
 				60796EEB19190F4100A9926B /* {{ cookiecutter.class_name }} */,
 				60796EE419190F4100A9926B /* Frameworks */,
@@ -147,6 +152,9 @@
 			buildRules = (
 			);
 			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				610000000000000000102000 /* Native */,
 			);
 			name = "{{ cookiecutter.formal_name }}";
 			productName = {{ cookiecutter.app_name }};
@@ -371,6 +379,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "{{ cookiecutter.bundle_identifier }}";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
 				WRAPPER_EXTENSION = app;
 			};
 			name = Debug;
@@ -395,6 +404,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "{{ cookiecutter.bundle_identifier }}";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
 				WRAPPER_EXTENSION = app;
 			};
 			name = Release;
